@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minha Localização</title>
+<style>
+    body { font-family: 'Segoe UI', sans-serif; display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:100vh; margin:0; background:#e0f2f7; color:#333; }
+    .container { text-align:center; background:#fff; padding:40px 60px; border-radius:12px; box-shadow:0 6px 15px rgba(0,0,0,0.15); max-width:500px; width:90%; }
+    h1 { color:#2c3e50; margin-bottom:25px; font-size:2em; }
+    .info-display { margin-top:30px; font-size:1.1em; line-height:1.6; text-align:left; border-top:1px solid #eee; padding-top:20px; color:#555; }
+    .info-display p strong { color:#007bff; }
+    #loading-message { margin-top:20px; font-style:italic; color:#777; }
+    #map { width:100%; height:400px; margin-top:20px; border-radius:12px; overflow:hidden; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Minha Localização</h1>
+    <p id="loading-message">Buscando sua localização...</p>
+    <div id="info-display" class="info-display"></div>
+    <div id="map"></div>
+</div>
+
+<script>
+const loadingMessage = document.getElementById('loading-message');
+const infoDisplay = document.getElementById('info-display');
+const mapDiv = document.getElementById('map');
+
+function showMap(lat, lng){
+    mapDiv.innerHTML = `<iframe width="100%" height="100%" style="border:0" loading="lazy" allowfullscreen src="https://www.google.com/maps?q=${lat},${lng}&hl=pt-BR&z=15&output=embed"></iframe>`;
+}
+
+function showPosition(position){
+    const coords = position.coords;
+    const lat = coords.latitude;
+    const lng = coords.longitude;
+
+    infoDisplay.innerHTML = `
+        <p><strong>Latitude:</strong> ${lat}</p>
+        <p><strong>Longitude:</strong> ${lng}</p>
+        <p><strong>Precisão:</strong> ${coords.accuracy} metros</p>
+    `;
+    loadingMessage.innerText = "";
+    showMap(lat,lng);
+
+    // Envia para backend
+    fetch("/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ latitude: lat, longitude: lng })
+    });
+}
+
+function handleError(error){
+    loadingMessage.innerText = "";
+    switch(error.code){
+        case error.PERMISSION_DENIED: infoDisplay.innerHTML=`<p style="color:red;">Você negou a permissão de localização.</p>`; break;
+        case error.POSITION_UNAVAILABLE: infoDisplay.innerHTML=`<p style="color:red;">Localização indisponível.</p>`; break;
+        case error.TIMEOUT: infoDisplay.innerHTML=`<p style="color:red;">O tempo para obter a localização expirou.</p>`; break;
+        default: infoDisplay.innerHTML=`<p style="color:red;">Erro desconhecido ao obter a localização.</p>`;
+    }
+}
+
+function requestLocation(){
+    if(!("geolocation" in navigator)){
+        loadingMessage.innerText="";
+        infoDisplay.innerHTML=`<p style="color:red;">Geolocalização não suportada neste navegador.</p>`;
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(showPosition, handleError);
+}
+
+window.onload = requestLocation;
+</script>
+
+</body>
+</html>
